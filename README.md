@@ -21,6 +21,7 @@ cp .env.example .env     # Windows PowerShell 可用：Copy-Item .env.example .e
 npm run dev              # 默认打开 http://127.0.0.1:5173
 npm run test             # 运行单元测试
 npm run build            # 生成 dist/
+bash scripts/verify.sh   # 合并前一键自检（安装 + 测试 + 构建）
 ```
 
 默认 `VITE_USE_MOCK=true`，页面使用本地模拟数据，可独立演示；后端就绪后改为 `false` 并配置 `VITE_API_BASE_URL`。
