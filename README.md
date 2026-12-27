@@ -35,6 +35,22 @@ npm run build            # 生成 dist/
 
 切换真实后端时只改 `src/api/client.js` 的适配层与环境变量，页面不直接拼接接口地址。
 
+## 推送到 GitHub
+
+GitHub 连接器（Copilot 应用）可读取账号信息，但应用权限不包含创建仓库，因此首次建库与推送需要个人访问令牌（PAT）：
+
+1. 打开 <https://github.com/settings/tokens/new>（登录后「Settings → Developer settings → Personal access tokens → Tokens (classic)」）
+2. Note 填 `flashcard-frontend`，Expiration 选 90 天，勾选 `repo` 权限，点击 `Generate token` 并复制（只显示一次）
+3. 在本仓库目录执行：
+
+```bash
+# Windows PowerShell
+$env:GITHUB_TOKEN = "粘贴你的Token"
+python scripts/publish_to_github.py
+```
+
+脚本会自动检查／创建名为 `smart-flashcard-frontend` 的私有仓库，并推送 `main` 与 `dev` 两个分支。Token 仅通过环境变量传入，不会写入仓库或 `.git/config`。如需公开仓库，执行前设置 `$env:GITHUB_PRIVATE = "false"`。
+
 ## Git 协作规范（建议，团队确认后生效）
 
 - 分支：`main`（可演示稳定版）、`dev`（集成分支）、`feature/a-<模块>`（个人功能分支）。
