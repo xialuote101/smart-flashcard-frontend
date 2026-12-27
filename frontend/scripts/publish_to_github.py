@@ -7,7 +7,7 @@
 
 可选环境变量：
     GITHUB_REPO     仓库名，默认 smart-flashcard-frontend
-    GITHUB_PRIVATE  true（默认，私有）/ false（公开）
+    GITHUB_PRIVATE  false（默认，公开）/ true（私有）
 """
 
 import base64
@@ -20,7 +20,7 @@ import urllib.request
 
 API = "https://api.github.com"
 REPO_NAME = os.environ.get("GITHUB_REPO", "smart-flashcard-frontend")
-PRIVATE = os.environ.get("GITHUB_PRIVATE", "true").lower() != "false"
+PRIVATE = os.environ.get("GITHUB_PRIVATE", "false").lower() == "true"
 TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -77,7 +77,7 @@ def main():
             raise
         _, repo = api("POST", "/user/repos", {
             "name": REPO_NAME,
-            "description": "基于大模型与间隔重复的智能闪卡学习系统 - 前端（Vue3 + Element Plus + ECharts，成员A负责）",
+            "description": "《基于大模型与间隔重复的智能闪卡学习系统》小组项目：文本粘贴/文档整书/关键词检索三种AI制卡入口，SM-2间隔重复复习，统计看板与分享导出（4人团队协同开发）",
             "private": PRIVATE,
             "auto_init": False,
         })
