@@ -120,7 +120,7 @@ async function retry(row) {
       const latest = await api.generation.task(row.id)
       const idx = tasks.value.findIndex((t) => t.id === row.id)
       if (idx >= 0) tasks.value.splice(idx, 1, latest)
-      if (latest.status !== 'generating') { clearInterval(pollTimer.value); pollTimer.value = null }
+      if (latest.status !== 'queued' && latest.status !== 'generating') { clearInterval(pollTimer.value); pollTimer.value = null }
     }, 800)
   } catch (e) { ElMessage.error(e.message) }
   finally { retryingId.value = null }

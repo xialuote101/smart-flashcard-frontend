@@ -13,6 +13,7 @@ const routes = [
       { path: 'create', name: 'create', component: () => import('../views/CreateView.vue') },
       { path: 'tasks', name: 'tasks', component: () => import('../views/TasksView.vue') },
       { path: 'review', name: 'review', component: () => import('../views/ReviewView.vue') },
+      { path: 'quiz', name: 'quiz', component: () => import('../views/QuizView.vue') },
       { path: 'stats', name: 'stats', component: () => import('../views/StatsView.vue') },
       { path: 'share', name: 'share', component: () => import('../views/ShareExportView.vue') },
       { path: 'profile', name: 'profile', component: () => import('../views/ProfileView.vue') }

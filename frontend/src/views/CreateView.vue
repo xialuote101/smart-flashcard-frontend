@@ -50,6 +50,7 @@
             :on-change="onFileChange"
           >
             <el-button type="primary" plain :loading="uploading">上传 PDF / Word / TXT</el-button>
+            <el-progress v-if="uploading" :percentage="uploadPercent" :stroke-width="8" style="margin-top: 12px" />
             <template #tip>
               <div class="upload-tip">仅支持文字型 PDF/Word/TXT，不做扫描件 OCR；单文件不超过 20 MB</div>
             </template>
@@ -183,6 +184,8 @@ const setId = ref(Number(route.query.setId) || null)
 const activeTab = ref(route.query.setId ? 'text' : 'text')
 const submitting = ref(false)
 const uploading = ref(false)
+const uploadPercent = ref(0)
+let uploadTimer = null
 const task = ref(null)
 const previewCards = ref([])
 const errors = reactive({})
@@ -194,6 +197,7 @@ const keywordForm = reactive({ keyword: '', count: 5, type: 'qa', difficulty: 'm
 
 function clearErrors() { Object.keys(errors).forEach((k) => delete errors[k]) }
 function stopPoll() { if (pollTimer.value) { clearInterval(pollTimer.value); pollTimer.value = null } }
+function stopUploadProgress() { if (uploadTimer) { clearInterval(uploadTimer); uploadTimer = null } }
 
 function startPoll(taskId) {
   stopPoll()
@@ -202,7 +206,7 @@ function startPoll(taskId) {
       const latest = await api.generation.task(taskId)
       task.value = latest
       if (latest.preview?.length) previewCards.value = JSON.parse(JSON.stringify(latest.preview))
-      if (latest.status !== 'generating') stopPoll()
+      if (latest.status !== 'queued' && latest.status !== 'generating') stopPoll()
     } catch (e) { stopPoll() }
   }, 700)
 }
@@ -231,14 +235,26 @@ async function onFileChange(file) {
   const check = validateUploadFile(file.raw || file)
   if (!check.valid) { ElMessage.error(check.error); return }
   uploading.value = true
+  uploadPercent.value = 10
+  // 演示进度反馈；接入真实上传接口后可替换为 XMLHttpRequest 的 onprogress
+  stopUploadProgress()
+  uploadTimer = setInterval(() => {
+    if (uploadPercent.value < 90) uploadPercent.value += 15
+  }, 120)
   try {
     const doc = await api.documents.upload(file.raw || file)
+    stopUploadProgress()
+    uploadPercent.value = 100
     ElMessage.success(`已上传：${doc.name}`)
     await loadDocuments()
     docForm.docId = doc.id
     await loadChapters()
   } catch (e) { ElMessage.error(e.message) }
-  finally { uploading.value = false }
+  finally {
+    stopUploadProgress()
+    uploading.value = false
+    setTimeout(() => { uploadPercent.value = 0 }, 400)
+  }
 }
 
 async function loadChapters() {
@@ -255,7 +271,7 @@ async function generateDocument() {
   try {
     task.value = await api.generation.createDocument({ setId: setId.value, ...docForm })
     previewCards.value = JSON.parse(JSON.stringify(task.value.preview || []))
-    if (task.value.status === 'generating') startPoll(task.value.id)
+    if (task.value.status === 'queued' || task.value.status === 'generating') startPoll(task.value.id)
     ElMessage.success('异步生成任务已提交')
   } catch (e) { ElMessage.error(e.message) }
   finally { submitting.value = false }
@@ -309,7 +325,7 @@ onMounted(async () => {
     await loadDocuments()
   } catch (e) { ElMessage.error(e.message) }
 })
-onBeforeUnmount(stopPoll)
+onBeforeUnmount(() => { stopPoll(); stopUploadProgress() })
 </script>
 
 <style scoped>

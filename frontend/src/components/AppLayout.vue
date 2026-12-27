@@ -20,6 +20,7 @@
         <el-menu-item index="/create"><el-icon><MagicStick /></el-icon><span>AI 制卡</span></el-menu-item>
         <el-menu-item index="/tasks"><el-icon><List /></el-icon><span>生成任务</span></el-menu-item>
         <el-menu-item index="/review"><el-icon><Reading /></el-icon><span>每日复习</span></el-menu-item>
+        <el-menu-item index="/quiz"><el-icon><Tickets /></el-icon><span>测验模式</span></el-menu-item>
         <el-menu-item index="/stats"><el-icon><DataAnalysis /></el-icon><span>学习统计</span></el-menu-item>
         <el-menu-item index="/share"><el-icon><Share /></el-icon><span>分享与导出</span></el-menu-item>
         <el-menu-item index="/profile"><el-icon><User /></el-icon><span>个人信息</span></el-menu-item>
@@ -52,7 +53,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { isMockMode } from '../api/client.js'
-import { Collection, MagicStick, List, Reading, DataAnalysis, Share, User } from '@element-plus/icons-vue'
+import { Collection, MagicStick, List, Reading, Tickets, DataAnalysis, Share, User } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -68,6 +69,7 @@ const titles = {
   '/create': 'AI 制卡',
   '/tasks': '生成任务管理',
   '/review': '每日复习',
+  '/quiz': '测验模式',
   '/stats': '学习统计看板',
   '/share': '分享与导出',
   '/profile': '个人信息'
