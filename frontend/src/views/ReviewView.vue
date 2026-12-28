@@ -1,69 +1,53 @@
 <template>
-  <div>
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">每日复习</h1>
-        <div class="gold-divider"></div>
-        <p class="page-subtitle">查看正面 → 回忆 → 翻面看答案 → 四档自评；EF 与间隔由后端 SM-2 算法更新</p>
+  <div class="study-shell">
+    <div class="study-topbar">
+      <div class="study-brand"><span class="brand-dot"></span><strong>智能闪卡 · 沉浸复习</strong></div>
+      <div class="mode-switch">
+        <button type="button" :class="['mode-btn', { active: mode === 'daily' }]" @click="switchMode('daily')">每日复习</button>
+        <button type="button" :class="['mode-btn', { active: mode === 'wrong' }]" @click="switchMode('wrong')">错题薄弱</button>
       </div>
-      <el-radio-group v-model="mode" @change="switchMode">
-        <el-radio-button value="daily">每日复习队列</el-radio-button>
-        <el-radio-button value="wrong">错题 / 薄弱队列</el-radio-button>
-      </el-radio-group>
+      <div class="study-progress-text">
+        <span v-if="current">{{ index + 1 }} / {{ queue.length }}</span>
+        <span class="streak">连续 {{ summary.streak }} 天</span>
+      </div>
     </div>
 
-    <div class="stat-row">
-      <div class="stat-card"><div class="stat-value">{{ summary.dueCount }}</div><div class="stat-label">待复习数量</div></div>
-      <div class="stat-card"><div class="stat-value">{{ summary.streak }} 天</div><div class="stat-label">连续学习天数</div></div>
-      <div class="stat-card"><div class="stat-value">{{ summary.wrongRatio }}%</div><div class="stat-label">错题占比</div></div>
-      <div class="stat-card"><div class="stat-value">{{ completedCount }}</div><div class="stat-label">本次已评分数</div></div>
+    <div class="progress-track">
+      <div class="progress-fill" :style="{ width: progressPercent + '%' }"></div>
     </div>
 
-    <div v-if="current" class="panel review-panel">
-      <div class="review-meta">
-        <el-tag effect="plain" size="small">{{ CARD_TYPE_META[current.type]?.label }}</el-tag>
-        <span v-if="current.source" class="muted">出处：{{ current.source.docName }} · {{ current.source.chapter }}</span>
-        <span class="muted">进度 {{ index + 1 }} / {{ queue.length }}</span>
-      </div>
-
-      <div class="flashcard-stage" @click="flipped = !flipped">
-        <div class="flashcard-inner" :class="{ 'is-flipped': flipped }">
-          <div class="flashcard-face front">
-            <div class="face-tag">QUESTION · 正面</div>
-            <div class="face-text">{{ current.question }}</div>
-            <div class="flip-hint">点击卡片翻面查看答案</div>
-          </div>
-          <div class="flashcard-face back">
-            <div class="face-tag" style="color: #B89A6A; opacity: 1">ANSWER · 背面</div>
-            <div class="face-text">{{ current.answer }}</div>
-            <div v-if="current.explanation" class="explanation">解析：{{ current.explanation }}</div>
-            <div v-if="current.source?.excerpt" class="excerpt">原文片段：{{ current.source.excerpt }}</div>
-            <div class="algo-meta">
-              EF {{ current.ef ?? '—' }} · 间隔 {{ current.interval ?? 0 }} 天 · 重复 {{ current.repetitions ?? 0 }} 次
+    <div v-if="current" class="study-body">
+      <StudyCard
+        :card="current"
+        :revealed="revealed"
+        :selected="selected"
+        :is-correct="isCorrect"
+        :busy="submitting"
+        @answer="onAnswer"
+        @reveal="onReveal"
+      >
+        <template #actions>
+          <div v-if="!revealed" class="tip-line">选择题点选即判分；问答题先回忆，再查看答案</div>
+          <template v-else>
+            <div class="rate-title">这次掌握得怎么样？</div>
+            <div class="rate-row">
+              <button
+                v-for="(meta, key) in RATING_META"
+                :key="key"
+                type="button"
+                class="rate-btn"
+                :class="'rate-' + key"
+                :disabled="submitting"
+                @click="rate(key)"
+              >{{ meta.label }}</button>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="rating-area">
-        <el-button v-if="!flipped" type="primary" size="large" @click="flipped = true">翻面看答案</el-button>
-        <template v-else>
-          <div class="rating-title">这次回忆得怎么样？</div>
-          <div class="rating-buttons">
-            <el-button v-for="(meta, key) in RATING_META" :key="key" :type="meta.type" size="large"
-              :loading="submitting" @click="rate(key)">
-              {{ meta.label }}
-            </el-button>
-          </div>
-          <div class="rating-hints">
-            <span v-for="(meta, key) in RATING_META" :key="key">{{ meta.label }}：{{ meta.hint }}</span>
-          </div>
+            <div v-if="lastFeedback" class="next-hint">{{ lastFeedback }}</div>
+          </template>
         </template>
-      </div>
-      <el-alert v-if="lastFeedback" :title="lastFeedback" type="success" show-icon :closable="false" style="margin-top: 14px" />
+      </StudyCard>
     </div>
 
-    <div v-else class="panel">
+    <div v-else class="panel finish-panel">
       <el-result icon="success" :title="mode === 'daily' ? '今日复习已完成' : '错题队列已清空'"
         sub-title="可以前往统计看板查看掌握度，或继续生成新的闪卡">
         <template #extra>
@@ -73,31 +57,26 @@
       </el-result>
     </div>
 
-    <!-- 错题薄弱章节再次 AI 出题 -->
-    <div class="panel reinforce-panel">
-      <div class="page-header" style="margin-bottom: 12px">
-        <div>
-          <h2 class="page-title" style="font-size: 17px">薄弱章节强化出题</h2>
-          <p class="page-subtitle">针对低分卡所属章节，让大模型重新生成题目并进入预览入库</p>
-        </div>
-      </div>
-      <el-form :model="reinforceForm" label-position="top" inline @submit.prevent="regenerateChapter">
-        <el-form-item label="知识集">
-          <el-select v-model="reinforceForm.setId" placeholder="选择知识集" style="width: 220px">
-            <el-option v-for="s in sets" :key="s.id" :label="s.name" :value="s.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="薄弱章节">
-          <el-input v-model="reinforceForm.chapter" placeholder="如：第2章 软件过程模型" style="width: 280px" />
-        </el-form-item>
-        <el-form-item label="数量">
-          <el-input-number v-model="reinforceForm.count" :min="1" :max="30" />
-        </el-form-item>
-        <el-form-item label=" ">
-          <el-button type="warning" :loading="submitting" @click="regenerateChapter">重新出题</el-button>
-        </el-form-item>
-      </el-form>
-    </div>
+    <el-collapse class="reinforce-collapse">
+      <el-collapse-item title="薄弱章节强化出题（针对低分卡所属章节重新生成）" name="1">
+        <el-form :model="reinforceForm" label-position="top" inline @submit.prevent="regenerateChapter">
+          <el-form-item label="知识集">
+            <el-select v-model="reinforceForm.setId" placeholder="选择知识集" style="width: 220px">
+              <el-option v-for="s in sets" :key="s.id" :label="s.name" :value="s.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="薄弱章节">
+            <el-input v-model="reinforceForm.chapter" placeholder="如：第2章 软件过程模型" style="width: 280px" />
+          </el-form-item>
+          <el-form-item label="数量">
+            <el-input-number v-model="reinforceForm.count" :min="1" :max="30" />
+          </el-form-item>
+          <el-form-item label=" ">
+            <el-button type="warning" :loading="submitting" @click="regenerateChapter">重新出题</el-button>
+          </el-form-item>
+        </el-form>
+      </el-collapse-item>
+    </el-collapse>
   </div>
 </template>
 
@@ -105,13 +84,17 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '../api/client.js'
-import { CARD_TYPE_META, formatDate, RATING_META } from '../utils/domain.js'
+import StudyCard from '../components/StudyCard.vue'
+import { formatDate, RATING_META } from '../utils/domain.js'
+import { gradeChoice } from '../utils/quiz.js'
 import { validateCount, isBlank } from '../utils/validators.js'
 
 const mode = ref('daily')
 const queue = ref([])
 const index = ref(0)
-const flipped = ref(false)
+const revealed = ref(false)
+const selected = ref('')
+const isCorrect = ref(false)
 const submitting = ref(false)
 const completedCount = ref(0)
 const lastFeedback = ref('')
@@ -120,6 +103,10 @@ const sets = ref([])
 const reinforceForm = reactive({ setId: null, chapter: '', count: 5 })
 
 const current = computed(() => queue.value[index.value] || null)
+const progressPercent = computed(() => {
+  if (!queue.value.length) return 0
+  return Math.round(((index.value + (revealed.value ? 0.6 : 0)) / queue.value.length) * 100)
+})
 
 async function load() {
   try {
@@ -131,15 +118,35 @@ async function load() {
     queue.value = cards
     sets.value = setList
     Object.assign(summary, { dueCount: dash.dueCount, streak: dash.streak, wrongRatio: dash.wrongRatio })
-    index.value = 0
-    flipped.value = false
+    resetQuestion()
     completedCount.value = 0
-    lastFeedback.value = ''
     if (reinforceForm.setId == null && setList.length) reinforceForm.setId = setList[0].id
   } catch (e) { ElMessage.error(e.message) }
 }
 
-function switchMode() { load() }
+function resetQuestion() {
+  revealed.value = false
+  selected.value = ''
+  isCorrect.value = false
+  lastFeedback.value = ''
+}
+
+function switchMode(nextMode) {
+  mode.value = nextMode
+  load()
+}
+
+function onAnswer(option) {
+  if (!current.value || revealed.value) return
+  selected.value = option
+  isCorrect.value = gradeChoice(current.value, option)
+  revealed.value = true
+}
+
+function onReveal() {
+  revealed.value = true
+  isCorrect.value = false
+}
 
 async function rate(rating) {
   if (!current.value || submitting.value) return
@@ -147,9 +154,9 @@ async function rate(rating) {
   try {
     const res = await api.review.submitRating(current.value.id, rating)
     completedCount.value += 1
-    lastFeedback.value = `${RATING_META[rating].label}：下次复习时间已更新为 ${formatDate(res.nextReviewTime)}${res.low ? '，已加入错题/薄弱队列' : ''}`
+    lastFeedback.value = `${RATING_META[rating].label}：下次复习 ${formatDate(res.nextReviewTime)}${res.low ? '，已加入错题/薄弱队列' : ''}`
     index.value += 1
-    flipped.value = false
+    resetQuestion()
     if (index.value >= queue.value.length) summary.dueCount = Math.max(0, summary.dueCount - completedCount.value)
   } catch (e) { ElMessage.error(e.message) }
   finally { submitting.value = false }
@@ -173,16 +180,39 @@ onMounted(load)
 </script>
 
 <style scoped>
-.stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
-.review-panel { max-width: 900px; margin: 0 auto; }
-.review-meta { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; font-size: 12px; }
-.muted { color: #64748B; }
-.flip-hint { margin-top: 26px; font-size: 12px; color: #D8BE8F; letter-spacing: 0.1em; }
-.explanation, .excerpt { margin-top: 14px; font-size: 13px; color: #64748B; max-width: 620px; line-height: 1.7; }
-.algo-meta { margin-top: 18px; font-size: 12px; color: #B89A6A; }
-.rating-area { text-align: center; margin-top: 24px; }
-.rating-title { font-size: 14px; font-weight: 600; color: #16324F; margin-bottom: 14px; }
-.rating-buttons { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-.rating-hints { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 12px; font-size: 11px; color: #94A3B8; }
-.reinforce-panel { margin-top: 22px; }
+.study-shell { max-width: 780px; margin: 0 auto; padding-bottom: 20px; }
+.study-topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: #FFFFFF; border: 1px solid #E8EDF4; border-radius: 999px;
+  padding: 8px 18px; box-shadow: 0 4px 16px rgba(22, 50, 79, 0.05);
+}
+.study-brand { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #16324F; }
+.brand-dot { width: 9px; height: 9px; border-radius: 50%; background: #B89A6A; }
+.mode-switch { display: flex; gap: 4px; background: #F1F5F9; padding: 4px; border-radius: 999px; }
+.mode-btn {
+  border: 0; background: transparent; padding: 7px 18px; border-radius: 999px;
+  font-family: inherit; font-size: 13px; font-weight: 600; color: #64748B; cursor: pointer;
+}
+.mode-btn.active { background: #16324F; color: #FFFFFF; }
+.study-progress-text { display: flex; align-items: center; gap: 14px; font-size: 13px; font-weight: 700; color: #16324F; }
+.streak { color: #B89A6A; font-weight: 600; }
+.progress-track { height: 6px; border-radius: 999px; background: #E6ECF3; margin: 14px 4px 20px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #B89A6A, #D8BE8F); transition: width 0.35s ease; }
+.study-body { min-height: 420px; }
+.tip-line { text-align: center; font-size: 12px; color: #94A3B8; letter-spacing: 0.04em; }
+.rate-title { text-align: center; font-size: 13px; font-weight: 700; color: #64748B; margin-bottom: 14px; }
+.rate-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.rate-btn {
+  height: 52px; border-radius: 14px; border: 1.5px solid transparent; cursor: pointer;
+  font-family: inherit; font-size: 15px; font-weight: 700; transition: transform 0.16s ease;
+}
+.rate-btn:hover:not(:disabled) { transform: translateY(-2px); }
+.rate-btn:disabled { opacity: 0.6; cursor: default; }
+.rate-forgot { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+.rate-vague { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
+.rate-remember { background: #EAF0F6; color: #16324F; border-color: #C6D1DC; }
+.rate-easy { background: #ECFDF5; color: #15803D; border-color: #BBF7D0; }
+.next-hint { text-align: center; font-size: 12px; color: #94A3B8; margin-top: 12px; }
+.finish-panel { margin-top: 20px; }
+.reinforce-collapse { margin-top: 24px; }
 </style>

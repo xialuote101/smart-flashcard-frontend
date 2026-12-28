@@ -76,6 +76,11 @@
               </el-checkbox-group>
             </el-form-item>
             <div class="param-row">
+              <el-form-item label="题型">
+                <el-select v-model="docForm.type" style="width: 150px">
+                  <el-option v-for="(meta, key) in CARD_TYPE_META" :key="key" :label="meta.label" :value="key" />
+                </el-select>
+              </el-form-item>
               <el-form-item label="生成数量上限" :error="errors.count">
                 <el-input-number v-model="docForm.count" :min="1" :max="100" />
               </el-form-item>
@@ -154,6 +159,13 @@
           <el-form-item label="解析">
             <el-input v-model="card.explanation" size="small" />
           </el-form-item>
+          <el-form-item v-if="card.options?.length" label="选项" class="preview-options">
+            <div v-for="(opt, optIndex) in card.options" :key="optIndex" class="preview-option-row">
+              <span class="option-index">{{ String.fromCharCode(65 + optIndex) }}</span>
+              <el-input v-model="card.options[optIndex]" size="small" />
+              <el-tag v-if="opt === card.answer || (card.type === 'judge' && card.answer.startsWith(opt))" type="success" size="small" effect="plain">正确答案</el-tag>
+            </div>
+          </el-form-item>
           <el-form-item v-if="card.source" label="出处">
             <span>{{ card.source.docName }} · {{ card.source.chapter }} · {{ card.source.excerpt?.slice(0, 40) }}</span>
           </el-form-item>
@@ -192,7 +204,7 @@ const errors = reactive({})
 const pollTimer = ref(null)
 
 const textForm = reactive({ text: '', count: 5, type: 'qa' })
-const docForm = reactive({ docId: null, scope: 'whole', chapterIds: [], count: 10 })
+const docForm = reactive({ docId: null, scope: 'whole', chapterIds: [], count: 10, type: 'qa' })
 const keywordForm = reactive({ keyword: '', count: 5, type: 'qa', difficulty: 'medium' })
 
 function clearErrors() { Object.keys(errors).forEach((k) => delete errors[k]) }
@@ -343,4 +355,7 @@ onBeforeUnmount(() => { stopPoll(); stopUploadProgress() })
 }
 .preview-card-head { display: flex; justify-content: space-between; align-items: center; color: #16324F; font-size: 13px; }
 .preview-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 20px; margin-top: 8px; }
+.preview-options { grid-column: 1 / -1; }
+.preview-option-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.option-index { width: 22px; height: 22px; border-radius: 50%; background: #16324F; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex: none; }
 </style>

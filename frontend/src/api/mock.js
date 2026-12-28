@@ -5,8 +5,9 @@
  */
 import { ratingIsLow } from '../utils/domain.js'
 import { validateUploadFile } from '../utils/validators.js'
+import { buildGeneratedCard, normalizeCardType } from '../utils/cardFactory.js'
 
-const STORAGE_KEY = 'smart-flashcard-mock-v1'
+const STORAGE_KEY = 'smart-flashcard-mock-v2'
 
 function daysFromNow(days) {
   const d = new Date()
@@ -17,53 +18,74 @@ function daysFromNow(days) {
 function seed() {
   const cards = [
     {
-      id: 1, setId: 1, type: 'qa',
-      question: '软件工程的定义是什么？',
-      answer: '应用工程化方法、技术与工具来开发、运行和维护软件，以提高质量、降低成本。',
+      id: 1, setId: 1, type: 'single',
+      question: '下列关于软件工程的说法，哪一项是正确的？',
+      answer: '应用工程化方法、技术与工具来开发、运行和维护软件',
+      options: ['软件工程只关注编写代码，不涉及维护', '应用工程化方法、技术与工具来开发、运行和维护软件', '软件工程的目标是无限增加功能而不考虑成本', '软件工程无需度量与规范，全靠个人经验'],
       explanation: '强调工程化方法与质量、成本、进度的平衡。',
       source: { docName: '软件工程导论.pdf', chapter: '第1章 软件工程概述', excerpt: '软件工程是将系统化、规范化、可度量的方法应用于软件的开发、运行和维护。' },
       ef: 2.5, interval: 6, repetitions: 2, nextReviewTime: daysFromNow(-1), mastery: 78, isWrong: false
     },
     {
-      id: 2, setId: 1, type: 'qa',
-      question: '瀑布模型的主要阶段有哪些？',
-      answer: '需求分析、系统设计、编码实现、测试、部署与维护。',
-      explanation: '各阶段顺序推进，阶段间有明确的里程碑与文档产出。',
+      id: 2, setId: 1, type: 'judge',
+      question: '瀑布模型允许各阶段随意回退，且不要求阶段间产出文档。',
+      answer: '错误。瀑布模型强调阶段顺序推进，每个阶段有明确的里程碑与文档产出。',
+      options: ['正确', '错误'],
+      explanation: '顺序性与文档驱动是瀑布模型的典型特征。',
       source: { docName: '软件工程导论.pdf', chapter: '第2章 软件过程模型', excerpt: '瀑布模型将软件生命周期划分为若干顺序阶段。' },
       ef: 2.1, interval: 1, repetitions: 1, nextReviewTime: daysFromNow(0), mastery: 55, isWrong: true
     },
     {
-      id: 3, setId: 1, type: 'single',
+      id: 3, setId: 1, type: 'qa',
+      question: '瀑布模型的主要阶段有哪些？',
+      answer: '需求分析、系统设计、编码实现、测试、部署与维护。',
+      explanation: '各阶段顺序推进，阶段间有明确的里程碑与文档产出。',
+      source: { docName: '软件工程导论.pdf', chapter: '第2章 软件过程模型', excerpt: '瀑布模型将软件生命周期划分为若干顺序阶段。' },
+      ef: 2.4, interval: 3, repetitions: 2, nextReviewTime: daysFromNow(-1), mastery: 68, isWrong: false
+    },
+    {
+      id: 4, setId: 1, type: 'single',
       question: '下列哪一项不属于敏捷开发的核心实践？',
       answer: '完整的详细设计文档先行冻结',
       options: ['迭代与增量交付', '每日站会', '完整的详细设计文档先行冻结', '持续集成'],
       explanation: '敏捷拥抱变化，不主张前期冻结完整详细设计。',
       source: { docName: '软件工程导论.pdf', chapter: '第3章 敏捷开发', excerpt: '敏捷开发通过短迭代与持续反馈响应需求变化。' },
-      ef: 2.6, interval: 12, repetitions: 3, nextReviewTime: daysFromNow(3), mastery: 88, isWrong: false
-    },
-    {
-      id: 4, setId: 1, type: 'judge',
-      question: '黑盒测试需要了解程序内部代码结构。',
-      answer: '错误。黑盒测试只依据需求规格与输入输出规格设计用例。',
-      explanation: '了解内部结构的为白盒测试。',
-      source: { docName: '复习提纲.txt', chapter: '测试方法', excerpt: '黑盒测试从用户视角验证功能是否符合需求。' },
       ef: 1.8, interval: 0, repetitions: 0, nextReviewTime: daysFromNow(-2), mastery: 38, isWrong: true
     },
     {
-      id: 5, setId: 2, type: 'qa',
-      question: '栈与队列的主要区别是什么？',
-      answer: '栈遵循后进先出（LIFO），队列遵循先进先出（FIFO）。',
+      id: 5, setId: 1, type: 'judge',
+      question: '黑盒测试需要了解程序内部代码结构。',
+      answer: '错误。黑盒测试只依据需求规格与输入输出规格设计用例。',
+      options: ['正确', '错误'],
+      explanation: '了解内部结构的为白盒测试。',
+      source: { docName: '复习提纲.txt', chapter: '测试方法', excerpt: '黑盒测试从用户视角验证功能是否符合需求。' },
+      ef: 2.0, interval: 0, repetitions: 1, nextReviewTime: daysFromNow(0), mastery: 45, isWrong: true
+    },
+    {
+      id: 6, setId: 2, type: 'single',
+      question: '关于栈与队列，下列说法正确的是哪一项？',
+      answer: '栈遵循后进先出（LIFO），队列遵循先进先出（FIFO）',
+      options: ['栈与队列都遵循先进先出', '栈遵循后进先出（LIFO），队列遵循先进先出（FIFO）', '队列只能在表尾插入和删除', '栈支持随机位置出栈'],
       explanation: '栈支持入栈/出栈，队列支持入队/出队。',
       source: { docName: '数据结构教程.docx', chapter: '第3章 栈与队列', excerpt: '栈是限制仅在表尾进行插入和删除的线性表。' },
       ef: 2.5, interval: 6, repetitions: 2, nextReviewTime: daysFromNow(0), mastery: 72, isWrong: false
     },
     {
-      id: 6, setId: 2, type: 'qa',
+      id: 7, setId: 2, type: 'qa',
       question: '快速排序的平均时间复杂度是多少？',
       answer: 'O(n log n)；最坏情况为 O(n²)。',
       explanation: '取决于划分是否平衡。',
       source: { docName: '数据结构教程.docx', chapter: '第8章 排序', excerpt: '快速排序通过一趟划分将记录分成两部分。' },
       ef: 2.3, interval: 1, repetitions: 1, nextReviewTime: daysFromNow(1), mastery: 65, isWrong: false
+    },
+    {
+      id: 8, setId: 1, type: 'single',
+      question: '需求分析阶段最典型的交付物是什么？',
+      answer: '需求规格说明书',
+      options: [ '需求规格说明书', '详细设计说明书', '测试覆盖率报告', '项目结算单' ],
+      explanation: '需求规格说明书明确功能、性能与约束条件，是后续设计与验收的依据。',
+      source: { docName: '软件工程导论.pdf', chapter: '第1章 软件工程概述', excerpt: '需求分析输出需求规格说明书。' },
+      ef: 2.6, interval: 12, repetitions: 3, nextReviewTime: daysFromNow(3), mastery: 88, isWrong: false
     }
   ]
 
@@ -135,20 +157,40 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value))
 }
 
-function makeCardsFromChunks(chunks, count, setId, docName) {
+function makeCardsFromChunks(chunks, count, setId, docName, type = 'qa') {
+  const cardType = normalizeCardType(type)
+  const allSentences = chunks.flatMap((c) => String(c.text).split(/[。！？\n]/).map((s) => s.trim()).filter((s) => s.length > 4))
   const result = []
   for (const chunk of chunks) {
-    const sentences = String(chunk.text).split(/[。！？\n]/).map((s) => s.trim()).filter(Boolean)
+    const sentences = String(chunk.text).split(/[。！？\n]/).map((s) => s.trim()).filter((s) => s.length > 4)
     for (const sentence of sentences) {
       if (result.length >= count) return result
-      result.push({
-        id: 0, setId, type: 'qa',
-        question: `请简述「${chunk.chapter}」中的要点：${sentence.slice(0, 18)}…`,
-        answer: sentence,
+      const base = {
+        setId,
         explanation: '来自文档原文片段，请结合上下文复习。',
         source: { docName, chapter: chunk.chapter, excerpt: sentence.slice(0, 80) },
         ef: 2.5, interval: 0, repetitions: 0, nextReviewTime: daysFromNow(0), mastery: 0, isWrong: false
-      })
+      }
+      if (cardType === 'single') {
+        result.push(buildGeneratedCard({
+          ...base, type: 'single',
+          question: `根据「${chunk.chapter}」，下列哪一项表述正确？`,
+          answer: sentence,
+          optionPool: allSentences.filter((s) => s !== sentence)
+        }))
+      } else if (cardType === 'judge') {
+        result.push(buildGeneratedCard({
+          ...base, type: 'judge',
+          question: `判断下列说法是否正确：${sentence.slice(0, 42)}`,
+          answer: sentence
+        }))
+      } else {
+        result.push(buildGeneratedCard({
+          ...base, type: 'qa',
+          question: `请简述「${chunk.chapter}」中的要点：${sentence.slice(0, 18)}…`,
+          answer: sentence
+        }))
+      }
     }
   }
   return result
@@ -165,21 +207,41 @@ const KEYWORD_PRESETS = {
   ]
 }
 
-function makeKeywordCards(keyword, count, setId, difficulty) {
+function makeKeywordCards(keyword, count, setId, difficulty, type = 'qa') {
+  const cardType = normalizeCardType(type)
   const preset = KEYWORD_PRESETS[keyword] || [
     { question: `请说明「${keyword}」的核心概念与适用场景。`, answer: `围绕「${keyword}」整理核心定义、关键性质与典型应用（演示数据，联调后由大模型生成）。` }
   ]
+  const answerPool = preset.map((p) => p.answer)
   const result = []
   for (let i = 0; i < count; i++) {
     const item = preset[i % preset.length]
-    result.push({
-      id: 0, setId, type: 'qa',
-      question: i < preset.length ? item.question : `${item.question}（巩固 ${i + 1}）`,
-      answer: item.answer,
+    const base = {
+      setId,
       explanation: `难度：${difficulty}；来源：大模型自身知识（本地演示数据）`,
       source: null, ef: 2.5, interval: 0, repetitions: 0,
       nextReviewTime: daysFromNow(0), mastery: 0, isWrong: false
-    })
+    }
+    if (cardType === 'single') {
+      result.push(buildGeneratedCard({
+        ...base, type: 'single',
+        question: `关于「${keyword}」，下列哪一项说法正确？`,
+        answer: item.answer,
+        optionPool: answerPool.filter((a) => a !== item.answer)
+      }))
+    } else if (cardType === 'judge') {
+      result.push(buildGeneratedCard({
+        ...base, type: 'judge',
+        question: `判断下列说法是否正确：${item.answer.slice(0, 42)}`,
+        answer: item.answer
+      }))
+    } else {
+      result.push(buildGeneratedCard({
+        ...base, type: 'qa',
+        question: i < preset.length ? item.question : `${item.question}（巩固 ${i + 1}）`,
+        answer: item.answer
+      }))
+    }
   }
   return result
 }
@@ -258,26 +320,46 @@ export const mockApi = {
   },
   generation: {
     async createText({ setId, text, count, type }) {
+      const cardType = normalizeCardType(type)
       const sentences = String(text).split(/[。！？\n]/).map((s) => s.trim()).filter((s) => s.length > 4)
-      const preview = sentences.slice(0, count).map((s, i) => ({
-        id: 0, setId: Number(setId), type, question: `请阐述要点 ${i + 1}：${s.slice(0, 16)}…`,
-        answer: s, explanation: '来自粘贴文本', source: null
-      }))
+      const preview = sentences.slice(0, count).map((s, i) => {
+        const base = { setId: Number(setId), explanation: '来自粘贴文本', source: null }
+        if (cardType === 'single') {
+          return buildGeneratedCard({
+            ...base, type: 'single',
+            question: '根据所粘贴资料，下列哪一项表述正确？',
+            answer: s,
+            optionPool: sentences.filter((x) => x !== s)
+          })
+        }
+        if (cardType === 'judge') {
+          return buildGeneratedCard({
+            ...base, type: 'judge',
+            question: `判断下列说法是否正确：${s.slice(0, 42)}`,
+            answer: s
+          })
+        }
+        return buildGeneratedCard({
+          ...base, type: 'qa',
+          question: `请阐述要点 ${i + 1}：${s.slice(0, 16)}…`,
+          answer: s
+        })
+      })
       const task = { id: nextId(db.tasks), setId: Number(setId), sourceType: 'text', status: 'partial', progress: 100, total: preview.length, done: preview.length, title: `文本粘贴生成 · ${String(text).slice(0, 14)}…`, createdAt: new Date().toISOString(), preview, error: '' }
       db.tasks.unshift(task); persist(); return clone(task)
     },
-    async createDocument({ setId, docId, scope, chapterIds, count }) {
+    async createDocument({ setId, docId, scope, chapterIds, count, type }) {
       const doc = db.documents.find((d) => d.id === Number(docId))
       if (!doc) throw new Error('文档不存在')
       const chunks = scope === 'whole' ? doc.chunks : doc.chunks.filter((c) => chapterIds.includes(c.id))
-      const preview = makeCardsFromChunks(chunks, count, Number(setId), doc.name)
+      const preview = makeCardsFromChunks(chunks, count, Number(setId), doc.name, type)
       const task = { id: nextId(db.tasks), setId: Number(setId), sourceType: 'document', status: 'generating', progress: 10, total: Math.max(preview.length, 1), done: 0, title: `${doc.name} · ${scope === 'whole' ? '整本书' : chunks.map((c) => c.chapter).join('、')}`, createdAt: new Date().toISOString(), preview, error: '' }
       db.tasks.unshift(task); persist(); return clone(task)
     },
     async createKeyword({ setId, keyword, count, type, difficulty }) {
       const key = `${keyword}|${count}|${type}|${difficulty}`
       const cached = db.keywordCache.find((c) => c.key === key)
-      const preview = cached ? clone(cached.cards) : makeKeywordCards(keyword, count, Number(setId), difficulty).map((c) => ({ ...c, type }))
+      const preview = cached ? clone(cached.cards) : makeKeywordCards(keyword, count, Number(setId), difficulty, type)
       if (!cached) db.keywordCache.push({ key, cards: clone(preview) })
       const task = { id: nextId(db.tasks), setId: Number(setId), sourceType: 'keyword', status: 'partial', progress: 100, total: preview.length, done: preview.length, title: `关键词：${keyword}${cached ? '（命中缓存）' : ''}`, createdAt: new Date().toISOString(), preview, cached: Boolean(cached), error: '' }
       db.tasks.unshift(task); persist(); return clone(task)
