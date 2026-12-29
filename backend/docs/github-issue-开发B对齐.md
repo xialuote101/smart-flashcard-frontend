@@ -5,10 +5,10 @@
 开发 C 负责的「AI 生成 / 文档解析 / 间隔重复复习 / 统计 / 部署」后端已经全部完成并通过测试（后端 56 条、前端 32 条）。成员 B 的后端核心接口尚未开始，请**先按本 issue 对齐表结构与接口约定再动手**；有任何不同意见请先在本 issue 回复，由开发 C 更新文档后再改代码。
 
 对应文档（均在仓库 `backend/` 下）：
-- 完整对齐说明：`backend/docs/开发C与开发B对齐说明.md`
+- 数据表结构（以代码为准）：`backend/app/ai/models.py`
 - 后端说明（环境变量、接口参数、生成规则、SM-2、已知限制）：`backend/app/ai/README.md`
 - 部署说明：`backend/deploy/README.md`
-- 前端改动说明与 PR 草稿：`backend/docs/开发C前端改动说明与PR草稿.md`
+- 前端改动与联调开关：见 `frontend/src/api/client.js` 顶部注释
 
 ## 一、开发 C 已完成的工作
 
@@ -19,7 +19,7 @@
 - 统计仪表盘：今日复习、连续天数、每日 28 天趋势、知识集与章节维度
 - 16 条 HTTP 接口（前缀 `/api`，camelCase，错误统一 `{"detail":"中文说明"}`）
 - 独立运行入口（`app.ai.standalone:app`）、测试 56 条、部署文件（Dockerfile / docker-compose.yml / `.env.example`）
-- 前端调用层（`frontend/src/api/client.js`）新增「仅 AI 模块走真实后端」的混合联调模式与同步生成 120 秒超时（经同意直接修改，说明与 PR 草稿见文档）
+- 前端调用层（`frontend/src/api/client.js`）新增「仅 AI 模块走真实后端」的混合联调模式与同步生成 120 秒超时（由开发 C 直接修改，说明见 `frontend/src/api/client.js` 顶部注释）
 
 **关于 Key**：目前没有真实大模型 Key（按计划项目完成后再申请），真实调用尚未验收，这不影响成员 B 的开发。拿到 Key 后只需在 `backend/.env` 或环境变量中填入 `AI_LLM_API_KEY`，重启即用，无需改代码。未配置 Key 时生成接口返回 502「大模型尚未配置」，其余接口正常。
 
@@ -66,7 +66,7 @@
 - 删除知识集：由 B 在同一事务里删除 `review_log`（`card_id IN (SELECT id FROM flashcard WHERE set_id=:id)`）、`flashcard`（`set_id=:id`）、`generation_task`（`set_id=:id`）；`keyword_cache` 是内容级缓存，不随集合删除。
 - 所有时间列存 naive UTC，接口输出带 `Z` 的 UTC ISO 字符串；`generation_task.params_json / preview_json` 与 `keyword_cache.cards_json` 存 JSON 字符串。
 - 闪卡接口响应字段（B 的 CRUD 与 C 保持一致）：`id, setId, type, question, answer, options, explanation, source, ef, interval, repetitions, nextReviewTime, mastery, isWrong`。
-- 各表完整列定义见 `backend/docs/开发C与开发B对齐说明.md` 第四节或直接看 `backend/app/ai/models.py`。
+- 各表完整列定义直接看 `backend/app/ai/models.py`。
 
 ## 三、成员 B 需要提供、前端已经在调用的接口（15 条）
 

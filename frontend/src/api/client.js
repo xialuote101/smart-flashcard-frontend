@@ -4,7 +4,7 @@
  * HTTP 适配器的路径映射来自 src/api/contract.js（前端草案），
  * 联调前必须与开发 B 的正式接口文档逐项核对，不得直接假定线上路径正确。
  *
- * 联调开关（开发 C 改动，详见 backend/docs/开发C前端改动说明与PR草稿.md）：
+ * 联调开关（开发 C 改动，详见 backend/docs/github-issue-开发B对齐.md）：
  * - VITE_USE_MOCK=false：全部接口走真实后端（等开发 B 的接口就绪后使用）；
  * - VITE_USE_MOCK=true 且 VITE_USE_MOCK_AI=false：仅生成任务、文档解析、复习队列、
  *   统计看板（开发 C 负责的生成任务/文档解析/复习/统计）走真实后端，登录、知识集、
