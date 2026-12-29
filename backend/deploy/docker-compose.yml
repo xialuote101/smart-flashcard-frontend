@@ -1,0 +1,28 @@
+# 智能闪卡系统 · AI 服务一键启动
+# 用法（在 backend/deploy 目录下）：
+#   copy .env.example .env   然后填入 AI_LLM_API_KEY
+#   docker compose up -d --build
+#   docker compose logs -f ai-service
+
+services:
+  ai-service:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    image: smart-flashcard-ai:latest
+    container_name: smart-flashcard-ai
+    ports:
+      - "${AI_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      # SQLite 文件落在数据卷 /data 中，重建容器不丢数据
+      AI_DATABASE_URL: sqlite:////data/ai.sqlite3
+    volumes:
+      - ai-data:/data
+    restart: unless-stopped
+
+volumes:
+  ai-data:

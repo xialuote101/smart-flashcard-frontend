@@ -3,15 +3,26 @@
  * VITE_USE_MOCK=true 时使用 mockApi；改为 false 后走 HTTP 适配器。
  * HTTP 适配器的路径映射来自 src/api/contract.js（前端草案），
  * 联调前必须与开发 B 的正式接口文档逐项核对，不得直接假定线上路径正确。
+ *
+ * 联调开关（开发 C 改动，详见 backend/docs/github-issue-开发B对齐.md）：
+ * - VITE_USE_MOCK=false：全部接口走真实后端（等开发 B 的接口就绪后使用）；
+ * - VITE_USE_MOCK=true 且 VITE_USE_MOCK_AI=false：仅生成任务、文档解析、复习队列、
+ *   统计看板（开发 C 负责的生成任务/文档解析/复习/统计）走真实后端，登录、知识集、
+ *   闪卡管理等仍走前端 mock，用于开发 B 的接口未就绪时单独联调开发 C 的模块；
+ * - VITE_AI_SYNC_TIMEOUT_MS：文本/关键词生成是同步调用大模型，超时默认 120 秒；
+ *   其他请求沿用默认 30 秒（可用 VITE_REQUEST_TIMEOUT_MS 覆盖）。
  */
 import { mockApi } from './mock.js'
 
 const USE_MOCK = import.meta.env?.VITE_USE_MOCK !== 'false'
+const USE_REAL_AI = USE_MOCK && import.meta.env?.VITE_USE_MOCK_AI === 'false'
 const BASE_URL = import.meta.env?.VITE_API_BASE_URL || 'http://localhost:8000'
+const DEFAULT_TIMEOUT_MS = Number(import.meta.env?.VITE_REQUEST_TIMEOUT_MS) || 30000
+const AI_SYNC_TIMEOUT_MS = Number(import.meta.env?.VITE_AI_SYNC_TIMEOUT_MS) || 120000
 
-async function request(method, path, body, isForm = false) {
+async function request(method, path, body, isForm = false, timeoutMs = DEFAULT_TIMEOUT_MS) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 30000)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const headers = {}
     const token = localStorage.getItem('flashcard_token')
@@ -68,9 +79,9 @@ const httpApi = {
     batchRemove: (ids) => request('POST', '/api/flashcards/batch-delete', { ids })
   },
   generation: {
-    createText: (payload) => request('POST', '/api/generation/text', payload),
+    createText: (payload) => request('POST', '/api/generation/text', payload, false, AI_SYNC_TIMEOUT_MS),
     createDocument: (payload) => request('POST', '/api/generation/document', payload),
-    createKeyword: (payload) => request('POST', '/api/generation/keyword', payload),
+    createKeyword: (payload) => request('POST', '/api/generation/keyword', payload, false, AI_SYNC_TIMEOUT_MS),
     tasks: () => request('GET', '/api/generation/tasks'),
     task: (id) => request('GET', `/api/generation/tasks/${id}`),
     retry: (id) => request('POST', `/api/generation/tasks/${id}/retry`),
@@ -100,5 +111,16 @@ const httpApi = {
   }
 }
 
-export const api = USE_MOCK ? mockApi : httpApi
+// 开发 C 负责的模块；混合联调时只把这些模块切到真实后端，其余仍用前端 mock
+const AI_MODULES = ['generation', 'documents', 'review', 'stats']
+
+function realAiApi() {
+  const merged = { ...mockApi }
+  for (const name of AI_MODULES) merged[name] = httpApi[name]
+  return merged
+}
+
+export const api = USE_MOCK ? (USE_REAL_AI ? realAiApi() : mockApi) : httpApi
 export const isMockMode = USE_MOCK
+// 是否正在使用真实后端（含混合联调模式下仅 AI 模块走真实后端的情况）
+export const isRealAiMode = USE_MOCK ? USE_REAL_AI : true
