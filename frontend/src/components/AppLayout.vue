@@ -25,10 +25,11 @@
         <el-menu-item index="/share"><el-icon><Share /></el-icon><span>分享与导出</span></el-menu-item>
         <el-menu-item index="/profile"><el-icon><User /></el-icon><span>个人信息</span></el-menu-item>
       </el-menu>
-      <div class="side-footer">
-        <el-tag size="small" :type="isMockMode ? 'warning' : 'success'" effect="dark">
-          {{ isMockMode ? '本地演示数据' : '已连接后端' }}
+      <div class="side-footer" :title="runMode.hint">
+        <el-tag size="small" :type="runMode.badgeType" effect="dark">
+          {{ runMode.badge }}
         </el-tag>
+        <div v-if="runMode.hybrid" class="side-hint">仅 AI 模块走真实后端</div>
       </div>
     </el-aside>
 
@@ -36,7 +37,7 @@
       <el-header class="app-topbar">
         <div class="topbar-title">{{ pageTitle }}</div>
         <div class="topbar-actions">
-          <el-tag v-if="isMockMode" type="warning" effect="plain" size="small">接口待与开发 B 对齐</el-tag>
+          <el-tag v-if="runMode.alignHint" type="warning" effect="plain" size="small">{{ runMode.alignHint }}</el-tag>
           <span class="user-name">{{ auth.user?.nickname || auth.user?.username }}</span>
           <el-button size="small" plain @click="logout">退出</el-button>
         </div>
@@ -52,9 +53,11 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
-import { isMockMode } from '../api/client.js'
+import { isMockMode, isRealAiMode } from '../api/client.js'
+import { resolveRunMode } from '../utils/runMode.js'
 import { Collection, MagicStick, List, Reading, Tickets, DataAnalysis, Share, User } from '@element-plus/icons-vue'
 
+const runMode = resolveRunMode(isMockMode, isRealAiMode)
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -109,6 +112,7 @@ function logout() {
 .side-menu :deep(.el-menu-item) { border-radius: 999px; margin: 4px 12px; height: 44px; }
 .side-menu :deep(.el-menu-item.is-active) { background: rgba(184, 154, 106, 0.18) !important; font-weight: 600; }
 .side-footer { padding: 16px 20px 22px; }
+.side-hint { color: #B89A6A; font-size: 11px; margin-top: 6px; line-height: 1.4; }
 .app-topbar {
   background: #FFFFFF;
   border-bottom: 1px solid #E4E9F0;
